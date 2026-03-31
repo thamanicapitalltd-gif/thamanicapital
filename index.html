@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thamani V9 Ultimate</title>
+<style>
+body{font-family:Arial;margin:0;background:#f4f6f9}
+.top{background:#1f2d3d;color:white;padding:15px}
+.menu{background:#eef2f6;padding:10px}
+.menu button{margin:5px;padding:8px;background:white;border:none;cursor:pointer}
+.section{display:none;padding:15px}
+.active{display:block}
+.card{background:white;padding:15px;margin-bottom:10px;border-radius:6px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border-bottom:1px solid #ddd}
+input,select{padding:8px;width:100%;margin:5px}
+.red{color:red}.green{color:green}
+</style>
+</head>
+
+<body>
+
+<div class="top"><h2>THAMANI CAPITAL V9 (FULL SYSTEM)</h2></div>
+
+<div class="menu">
+<button onclick="show('dash')">Dashboard</button>
+<button onclick="show('loan')">Loans</button>
+<button onclick="show('pay')">Repayments</button>
+<button onclick="show('mpesa')">M-Pesa CSV</button>
+<button onclick="show('profit')">Profit</button>
+<button onclick="show('attach')">Attachments</button>
+<button onclick="show('export')">Excel</button>
+</div>
+
+<div id="dash" class="section active">
+<div class="card"><h3>Dashboard</h3><div id="summary"></div></div>
+</div>
+
+<div id="loan" class="section">
+<div class="card">
+<input id="name" placeholder="Name">
+<input id="phone" placeholder="Phone">
+<input id="amt" type="number" placeholder="Amount">
+<button onclick="addLoan()">Issue Loan</button>
+</div>
+<div class="card"><table id="lt"></table></div>
+</div>
+
+<div id="pay" class="section">
+<div class="card">
+<select id="ls"></select>
+<input id="payamt" type="number">
+<input id="ref" placeholder="MPESA REF">
+<button onclick="pay()">Record Payment</button>
+</div>
+</div>
+
+<div id="mpesa" class="section">
+<div class="card">
+<input type="file" onchange="importMPESA(event)">
+<p>Upload M-Pesa CSV</p>
+</div>
+</div>
+
+<div id="profit" class="section">
+<div class="card">
+<h3>Profit Analysis</h3>
+<div id="profitBox"></div>
+</div>
+</div>
+
+<div id="attach" class="section">
+<div class="card">
+<select id="custSel"></select>
+<input type="file" id="fileInput">
+<button onclick="saveFile()">Upload</button>
+</div>
+<div class="card" id="filesBox"></div>
+</div>
+
+<div id="export" class="section">
+<div class="card">
+<button onclick="exportCSV()">Download Excel CSV</button>
+</div>
+</div>
+
+<script>
+let loans=JSON.parse(localStorage.l||"[]")
+let pays=JSON.parse(localStorage.p||"[]")
+let files=JSON.parse(localStorage.f||"[]")
+
+function save(){
+localStorage.l=JSON.stringify(loans)
+localStorage.p=JSON.stringify(pays)
+localStorage.f=JSON.stringify(files)
+}
+
+function show(x){
+document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"))
+document.getElementById(x).classList.add("active")
+}
+
+function addLoan(){
+let a=Number(amt.value)
+let interest=a*0.2
+let total=a+interest
+loans.push({id:Date.now(),name:name.value,phone:phone.value,amount:a,total,paid:0})
+save();render()
+}
+
+function pay(){
+let l=loans.find(x=>x.id==ls.value)
+let amt=Number(payamt.value)
+l.paid+=amt
+pays.push({name:l.name,amt,ref:ref.value,date:new Date()})
+save();render()
+}
+
+function importMPESA(e){
+let reader=new FileReader()
+reader.onload=function(){
+reader.result.split("\n").forEach(r=>{
+let parts=r.split(",")
+let phone=parts[2]
+let amt=parseFloat(parts[3])
+let l=loans.find(x=>x.phone.includes(phone?.slice(-4)))
+if(l){l.paid+=amt}
+})
+save();render()
+}
+reader.readAsText(e.target.files[0])
+}
+
+function saveFile(){
+let id=custSel.value
+let file=fileInput.files[0]
+let reader=new FileReader()
+reader.onload=function(){
+files.push({id,name:file.name,data:reader.result})
+save();render()
+}
+reader.readAsDataURL(file)
+}
+
+function exportCSV(){
+let csv="Name,Phone,Amount,Total,Paid\n"
+loans.forEach(l=>{
+csv+=`${l.name},${l.phone},${l.amount},${l.total},${l.paid}\n`
+})
+let blob=new Blob([csv])
+let a=document.createElement("a")
+a.href=URL.createObjectURL(blob)
+a.download="thamani.csv"
+a.click()
+}
+
+function render(){
+let issued=0,col=0
+loans.forEach(l=>{issued+=l.amount;col+=l.paid})
+
+summary.innerHTML=`Issued: ${issued} | Collected: ${col}`
+
+lt.innerHTML="<tr><th>Name</th><th>Amount</th><th>Paid</th><th>Balance</th></tr>"+
+loans.map(l=>`<tr><td>${l.name}</td><td>${l.amount}</td><td>${l.paid}</td><td>${l.total-l.paid}</td></tr>`).join("")
+
+ls.innerHTML=loans.map(l=>`<option value=${l.id}>${l.name}</option>`).join("")
+custSel.innerHTML=loans.map(l=>`<option value=${l.id}>${l.name}</option>`).join("")
+
+let profit=0
+loans.forEach(l=>profit+=(l.total-l.amount))
+profitBox.innerHTML="Total Profit: "+profit
+
+filesBox.innerHTML=files.map(f=>`<p><a href="${f.data}" download="${f.name}">${f.name}</a></p>`).join("")
+}
+
+render()
+</script>
+
+</body>
+</html>
